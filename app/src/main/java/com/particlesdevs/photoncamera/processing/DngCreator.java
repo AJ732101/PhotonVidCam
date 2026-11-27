@@ -30,6 +30,7 @@ public class DngCreator {
     // Native methods
     private native long create();
     private native ByteBuffer createDNG(long nativePtr, int width, int height, ByteBuffer rawImageData);
+    private native void freeDNG(ByteBuffer dngData);
     private native void setOrientation(long nativePtr, int orientation);
     private native void setWhiteLevel(long nativePtr, double whiteLevel);
     private native void setBlackLevel(long nativePtr, short[] blackLevel);
@@ -451,14 +452,21 @@ public class DngCreator {
             throw new RuntimeException("Failed to create DNG data");
         }
 
-        ByteBuffer softbuffer = ByteBuffer.allocate(dngData.capacity());
-        softbuffer.put(dngData);
-        softbuffer.position(0);
-
+        // Stream directly out of the native buffer: a full-size heap copy of
+        // the DNG (~128 MB at 64 MP) would spike memory right after merging.
+        byte[] chunk = new byte[256 * 1024];
         try {
-            outputStream.write(softbuffer.array());
+            while (dngData.hasRemaining()) {
+                int n = Math.min(chunk.length, dngData.remaining());
+                dngData.get(chunk, 0, n);
+                outputStream.write(chunk, 0, n);
+            }
         } catch (Exception e) {
             throw new RuntimeException("Failed to write DNG data to output stream", e);
+        } finally {
+            // malloc'd by WriteToMemory: NewDirectByteBuffer takes no
+            // ownership, so an explicit free is the only release path.
+            freeDNG(dngData);
         }
     }
 
@@ -538,13 +546,13 @@ public class DngCreator {
         setQuadBayer((PhotonCamera.getSettings().sensorModeCfaPattern == -2) && PhotonCamera.isSensorModeOn);
         setOrientation(parameters.cameraRotation/90);
         if ((PhotonCamera.getSettings().sessionType != 36875) && (PhotonCamera.getSettings().shadingMode != 0)) {
-            setGainMap(parameters.gainMap,
-                    parameters.sensorPix.top,
-                    parameters.sensorPix.left,
-                    parameters.sensorPix.bottom,
-                    parameters.sensorPix.right,
-                    parameters.mapSize.x,
-                    parameters.mapSize.y);
+			setGainMap(parameters.gainMap,
+                   parameters.sensorPix.left,
+                   parameters.sensorPix.top,
+                   parameters.sensorPix.right,
+                   parameters.sensorPix.bottom,
+                   parameters.mapSize.x,
+                   parameters.mapSize.y);
         }
         setFocalLength35mm((short)parameters.current35mmFocalLength);
 
