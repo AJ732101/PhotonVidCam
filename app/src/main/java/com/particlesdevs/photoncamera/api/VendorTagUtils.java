@@ -231,10 +231,55 @@ public class VendorTagUtils {
 
         resetFlags();
 
+
+        var clientName = new CaptureRequest.Key<>("com.xiaomi.sessionparams.clientName", String.class);
+        if (isSupported(builder, clientName)) {
+            builder.set(clientName, "com.android.camera");
+            setPhysical(builder, clientName, "com.android.camera", physicalCameraId);
+        }
+        var appModuleKey = new CaptureRequest.Key<>("xiaomi.app.module", int[].class);
+        if (isSupported(builder, appModuleKey)) {
+            //builder.set(appModuleKey, new int[]{167});
+            //setPhysical(builder, appModuleKey, new int[]{167}, physicalCameraId);
+            builder.set(appModuleKey, new int[]{65535});
+            setPhysical(builder, appModuleKey, new int[]{65535}, physicalCameraId);
+        }
+
+        PhotonCamera.hasSensorMode = true;
+        // sensor mode handling
         var vivoSendorMode = new CaptureRequest.Key<>("vivo.control.forceSensorMode", Integer.class);
-        if (isSupported(builder, vivoSendorMode) && PhotonCamera.getSettings().QuadBayer && (PhotonCamera.getSettings().sensorMode != -1)) {
-            builder.set(vivoSendorMode, PhotonCamera.getSettings().sensorMode);
-            setPhysical(builder, vivoSendorMode, PhotonCamera.getSettings().sensorMode, physicalCameraId);
+        var oppoSensorMode = new CaptureRequest.Key<>("com.oplus.engineercamera.agingtest.mode.select", byte.class);
+        var qualcommSensorMode = new CaptureRequest.Key<>("org.codeaurora.qcamera3.sensor_meta_data.current_mode", Integer.class);
+
+        if ((PhotonCamera.getSettings().QuadBayer || PhotonCamera.isSensorModeOn) && (PhotonCamera.getSettings().sensorMode != -1)) {
+            if (isSupported(builder, vivoSendorMode)) {
+                if (!isPreview) {
+                    builder.set(vivoSendorMode, PhotonCamera.getSettings().sensorMode);
+                    setPhysical(builder, vivoSendorMode, PhotonCamera.getSettings().sensorMode, physicalCameraId);
+                }
+                PhotonCamera.hasSensorMode = true;
+            } else if (isSupported(builder, oppoSensorMode)) {
+                builder.set(oppoSensorMode, (byte)PhotonCamera.getSettings().sensorMode);
+                setPhysical(builder, oppoSensorMode, (byte)PhotonCamera.getSettings().sensorMode, physicalCameraId);
+                PhotonCamera.hasSensorMode = true;
+            } else if (isSupported(builder, qualcommSensorMode)) {
+                builder.set(qualcommSensorMode, PhotonCamera.getSettings().sensorMode);
+                setPhysical(builder, qualcommSensorMode, PhotonCamera.getSettings().sensorMode, physicalCameraId);
+                PhotonCamera.hasSensorMode = true;
+                //if (!isPreview)
+                {
+                    var remosaicEnabled = new CaptureRequest.Key<>("xiaomi.remosaic.enabled", byte.class);
+                    if (isSupported(builder, remosaicEnabled)) {
+                        //builder.set(remosaicEnabled, (byte) 1);
+                    }
+                }
+            } else {
+                var sensorModeKey = new CaptureRequest.Key<>(PhotonCamera.getSettings().sensorModeVendorkey, Integer.class);
+                if (isSupported(builder, sensorModeKey)) {
+                    builder.set(sensorModeKey, PhotonCamera.getSettings().sensorMode);
+                    PhotonCamera.hasSensorMode = true;
+                }
+            }
         }
 
         try {
@@ -249,11 +294,6 @@ public class VendorTagUtils {
 
                 byte enable = 1;
                 if (PhotonCamera.isXiaomi) {
-                    var clientName = new CaptureRequest.Key<>("com.xiaomi.sessionparams.clientName", String.class);
-                    if (isSupported(builder, clientName)) {
-                        builder.set(clientName, "com.android.camera");
-                    }
-
                     var algoNightMode = new CaptureRequest.Key<>("com.xiaomi.algo.nightModeEnable", byte.class);
                     if (isSupported(builder, algoNightMode)) {
                         PhotonCamera.hasXiaomiNight = true;
@@ -770,16 +810,6 @@ public class VendorTagUtils {
                     //builder.set(hdrPref, 1);
                 }
 
-                if ((PhotonCamera.getSettings().sensorMode != -1) && !PhotonCamera.getSettings().sensorModeVendorkey.isEmpty()) {
-                    var sensorModeKey = new CaptureRequest.Key<>(PhotonCamera.getSettings().sensorModeVendorkey, Integer.class);
-                    if (isSupported(builder, sensorModeKey)) {
-                        PhotonCamera.hasSensorMode = true;
-                        if (PhotonCamera.isSensorModeOn) {
-                            builder.set(sensorModeKey, PhotonCamera.getSettings().sensorMode);
-                        }
-                    }
-                }
-
                 CaptureRequest.Key perfKey = new CaptureRequest.Key<>("com.qti.chi.enableadrcpath.enableADRCPath", Integer.class);
                 if (isSupported(builder, perfKey)) {
                     //PhotonCamera.hasQucommAdrcOff = true;
@@ -1195,16 +1225,6 @@ public class VendorTagUtils {
                     }
                 }
 
-                /*var remosaicEnabled1 = new CaptureRequest.Key<>("xiaomi.remosaic.enabled", byte.class);
-                if (isSupported(builder, remosaicEnabled1)) {
-                    builder.set(remosaicEnabled1, (byte) 1);
-                }
-
-                var quadcfaEnabled1 = new CaptureRequest.Key<>("xiaomi.quadcfa.enabled", byte.class);
-                if (isSupported(builder, quadcfaEnabled1)) {
-                    builder.set(quadcfaEnabled1, (byte) 1);
-                }*/
-
                 if (burst) {
                     var remosaicEnabled = new CaptureRequest.Key<>("xiaomi.remosaic.enabled", Byte.class);
                     if (isSupported(builder, remosaicEnabled)) {
@@ -1216,19 +1236,6 @@ public class VendorTagUtils {
                     }
                 }
             } else {
-                var clientName = new CaptureRequest.Key<>("com.xiaomi.sessionparams.clientName", String.class);
-                if (isSupported(builder, clientName)) {
-                    builder.set(clientName, "com.android.camera");
-                    //builder.set(clientName, "com.xiaomi.module.evaluation");
-                    setPhysical(builder, clientName, "com.android.camera", physicalCameraId);
-                }
-                var appModuleKey = new CaptureRequest.Key<>("xiaomi.app.module", int[].class);
-                if (isSupported(builder, appModuleKey)) {
-                    //builder.set(appModuleKey, new int[]{167});
-                    //setPhysical(builder, appModuleKey, new int[]{167}, physicalCameraId);
-                    builder.set(appModuleKey, new int[]{65535});
-                    setPhysical(builder, appModuleKey, new int[]{65535}, physicalCameraId);
-                }
                 if (burst) {
                     var remosaicEnabled = new CaptureRequest.Key<>("xiaomi.remosaic.enabled", Byte.class);
                     if (isSupported(builder, remosaicEnabled)) {

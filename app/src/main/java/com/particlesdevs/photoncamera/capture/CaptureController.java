@@ -1688,6 +1688,7 @@ public class CaptureController implements MediaRecorder.OnInfoListener {
             applyFormatFallback();
             int targetWidth = target.getWidth();
             int targetHeight = target.getHeight();
+            long alternateFlags = 0x100000;
             String customRes = PhotonCamera.getSettings().QuadBayer ? PhotonCamera.getSettings().customResolutionQb : PhotonCamera.getSettings().customResolution;
             if (!customRes.equals("OFF") && customRes.contains("x")) {
                 String[] parts = customRes.split("x");
@@ -1708,37 +1709,37 @@ public class CaptureController implements MediaRecorder.OnInfoListener {
                 if (mTargetFormat == ImageFormat.JPEG_R) {
                     if (PhotonCamera.getSettings().alternateImageReaderFlags) {
                         //flags = HardwareBuffer.USAGE_GPU_SAMPLED_IMAGE;
-                        flags = 0x00100000;
+                        flags = alternateFlags;
                     }
                 } else if (mTargetFormat == ImageFormat.YCBCR_P010) {
                     if (PhotonCamera.getSettings().alternateImageReaderFlags) {
                         //flags = HardwareBuffer.USAGE_GPU_SAMPLED_IMAGE | HardwareBuffer.USAGE_VIDEO_ENCODE;
-                        flags = 0x00100000;
+                        flags = alternateFlags;
                     }
                 } else if (mTargetFormat == ImageFormat.RAW_SENSOR) {
                     if (PhotonCamera.getSettings().alternateImageReaderFlags) {
                         //flags = HardwareBuffer.USAGE_GPU_SAMPLED_IMAGE;
-                        flags = 0x00100000;
+                        flags = alternateFlags;
                     }
                 } else if (mTargetFormat == ImageFormat.HEIC) {
                     if (PhotonCamera.getSettings().alternateImageReaderFlags) {
                         //flags = HardwareBuffer.USAGE_GPU_SAMPLED_IMAGE;
-                        flags = 0x00100000;
+                        flags = alternateFlags;
                     }
                 } else if (mTargetFormat == ImageFormat.JPEG) {
                     if (PhotonCamera.getSettings().alternateImageReaderFlags) {
                         //flags = HardwareBuffer.USAGE_GPU_SAMPLED_IMAGE;
-                        flags = 0x00100000;
+                        flags = alternateFlags;
                     }
                 } else if (mTargetFormat == ImageFormat.YUV_420_888) {
                     if (PhotonCamera.getSettings().alternateImageReaderFlags) {
                         //flags = HardwareBuffer.USAGE_GPU_SAMPLED_IMAGE;
-                        flags = 0x00100000;
+                        flags = alternateFlags;
                     }
                 } else if (mTargetFormat == ImageFormat.PRIVATE) {
                     if (PhotonCamera.getSettings().alternateImageReaderFlags) {
                         //flags = HardwareBuffer.USAGE_GPU_SAMPLED_IMAGE;
-                        flags = 0x00100000;
+                        flags = alternateFlags;
                     }
                 }
                 mImageReaderRaw = new ImageReader.Builder(targetWidth, targetHeight)
@@ -1753,7 +1754,7 @@ public class CaptureController implements MediaRecorder.OnInfoListener {
                     //flags = HardwareBuffer.USAGE_GPU_SAMPLED_IMAGE | HardwareBuffer.USAGE_CPU_READ_OFTEN;
                     if (PhotonCamera.getSettings().alternateImageReaderFlags) {
                         //flags = HardwareBuffer.USAGE_GPU_SAMPLED_IMAGE;
-                        flags = 0x00100000;
+                        flags = alternateFlags;
                     }
                 }
                 mImageReaderRaw = ImageReader.newInstance(targetWidth, targetHeight, mTargetFormat, maxImageReaderImages, flags);
@@ -2943,14 +2944,15 @@ public class CaptureController implements MediaRecorder.OnInfoListener {
                 }
 
                 if (PhotonCamera.getSettings().earlyVendorKeysLoading) {
-                    VendorTagUtils.builderSessionApply(mCameraCharacteristics, mPreviewRequestBuilder, true, useMaximumResolutionKey, true, physicalID);
-                }
-
-                CaptureRequest.Builder sessionParamsBuilder = mCameraDevice.createCaptureRequest(CameraDevice.TEMPLATE_STILL_CAPTURE);
-                VendorTagUtils.builderSessionApply(mCameraCharacteristics, sessionParamsBuilder, true, useMaximumResolutionKey, true, physicalID);
-
-                if (configuration != null) {
-                    configuration.setSessionParameters(sessionParamsBuilder.build());
+                    CaptureRequest.Builder sessionParamsBuilder = mCameraDevice.createCaptureRequest(CameraDevice.TEMPLATE_STILL_CAPTURE);
+                    VendorTagUtils.builderSessionApply(mCameraCharacteristics, sessionParamsBuilder, true, useMaximumResolutionKey, false, physicalID);
+                    if (configuration != null) {
+                        configuration.setSessionParameters(sessionParamsBuilder.build());
+                        mCameraDevice.createCaptureSession(configuration);
+                    }
+                } else if (configuration != null) {
+                    //VendorTagUtils.builderSessionApply(mCameraCharacteristics, mPreviewRequestBuilder, true, useMaximumResolutionKey, true, physicalID);
+                    //configuration.setSessionParameters(mPreviewRequestBuilder.build());
                     mCameraDevice.createCaptureSession(configuration);
                 }
             } else {
@@ -2962,6 +2964,7 @@ public class CaptureController implements MediaRecorder.OnInfoListener {
             }
         } catch (Exception e) {
             Log.e(TAG, Log.getStackTraceString(e));
+            restartCamera();
         }
     }
 
@@ -5007,7 +5010,7 @@ public class CaptureController implements MediaRecorder.OnInfoListener {
                             int cnt = 0;
                             //int captureNumber = PhotonCamera.getGyro().capturingNumber;
                             while (PhotonCamera.getGyro().capturingNumber < finalFrameCount || mImageSaver.bufferSize() < finalFrameCount){
-                                if(cnt > 1000) {
+                                if (cnt > 1000) {
                                     Log.d(TAG, "GyroBurstTimeout");
                                     break;
                                 }
@@ -5020,18 +5023,21 @@ public class CaptureController implements MediaRecorder.OnInfoListener {
                             }
                             PhotonCamera.getGyro().CompleteSequence();
                             mBackgroundHandler.post(() -> {
-                                if (!isDualSession)
+                                if (!isDualSession) {
                                     unlockFocus();
-                                else
+                                } else {
                                     createCameraPreviewSession(false);
+                                }
                             });
                             try{
-                                if(mImageSaver.bufferSize() == 0){
+                                if (mImageSaver.bufferSize() == 0) {
+                                    Log.d(TAG, "onCaptureSequenceCompleted but mImageSaver.bufferSize() == 0");
                                     return;
                                 }
                                 mImageSaver.updateFrameCount(mImageSaver.bufferSize());
-                                if (mImageSaver.bufferSize() != 0)
+                                if (mImageSaver.bufferSize() != 0) {
                                     mImageSaver.runRaw(mCameraCharacteristics, mCaptureResult, mCaptureRequest, new ArrayList<>(BurstShakiness), cameraRotation, mExposures);
+                                }
                             } catch (Exception e){
                                 Log.e(TAG, "runRaw:"+Log.getStackTraceString(e));
                                 cameraEventsListener.onProcessingError(e.getLocalizedMessage());
@@ -6169,6 +6175,12 @@ public class CaptureController implements MediaRecorder.OnInfoListener {
 
     private void stopRecordingVideo() {
         Log.d(TAG, "stop video recording");
+        /*try {
+            mCaptureSession.stopRepeating();
+            Thread.sleep(500);
+        } catch (Exception stopFailure) {
+            Log.e(TAG, "Failed to stop recording " + Log.getStackTraceString(stopFailure));
+        }*/
         mIsRecordingVideo = false;
         mMainRenderer.setVideoRecordingSurface(null, 0, 0);
 
@@ -6196,7 +6208,8 @@ public class CaptureController implements MediaRecorder.OnInfoListener {
         if (vid != null) {
             cameraEventsListener.onRequestTriggerMediaScanner(Uri.fromFile(vid));
         }
-        createCameraPreviewSession(false);
+        //createCameraPreviewSession(false);
+        restartCamera();
     }
 
     public void setMainRenderer(com.particlesdevs.photoncamera.ui.camera.views.viewfinder.MainRenderer renderer) {
