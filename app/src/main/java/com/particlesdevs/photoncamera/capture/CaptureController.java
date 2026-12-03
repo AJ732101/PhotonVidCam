@@ -380,6 +380,7 @@ public class CaptureController implements MediaRecorder.OnInfoListener {
 
         @Override
         public void onImageAvailable(ImageReader reader) {
+            Log.v("BurstCounter", "onImageAvailable!");
             if (isZslMode()) {
                 Image img = reader.acquireNextImage();
                 if (img == null) {
@@ -4741,7 +4742,7 @@ public class CaptureController implements MediaRecorder.OnInfoListener {
 
             var CurrHotPixelMode = captureBuilder.get(CaptureRequest.HOT_PIXEL_MODE);
             Log.d(TAG, "HOT_PIXEL_MODE: " + CurrHotPixelMode.toString());
-            if (isDualSession) {
+            if (isDualSession || ((PhotonCamera.getSettings().sensorMode != -1) /*&& PhotonCamera.isSensorModeOn*/)) {
                 if (mTargetFormat != mPreviewTargetFormat)
                     captureBuilder.addTarget(mImageReaderRaw.getSurface());
                 else

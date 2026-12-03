@@ -543,7 +543,7 @@ public class DngCreator {
         setCameraCalibration2(toDouble(parameters.calibrationTransform2));
         setAsShotNeutral(toDouble(parameters.whitePoint));
         setCFAPattern(parameters.cfaPattern);
-        setQuadBayer((PhotonCamera.getSettings().sensorModeCfaPattern == -2) && PhotonCamera.isSensorModeOn);
+        setQuadBayer((PhotonCamera.getSettings().sensorModeCfaPattern == -2) /*&& PhotonCamera.isSensorModeOn*/);
         setOrientation(parameters.cameraRotation/90);
         if ((PhotonCamera.getSettings().sessionType != 36875) && (PhotonCamera.getSettings().shadingMode != 0)) {
 			setGainMap(parameters.gainMap,

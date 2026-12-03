@@ -162,7 +162,7 @@ public class RawVideoProcessor extends ProcessorBase {
             exifData.IMAGE_DESCRIPTION = parameters.toString();
             fillParams = true;
             dngCreator = new DngCreator();
-            if (PhotonCamera.getSettings().QuadBayer) {
+            if (PhotonCamera.getSettings().QuadBayer || (parameters.rawSize.x != parameters.sensorPix.right)) {
                 parameters.sensorPix = new Rect(0, 0, parameters.rawSize.x, parameters.rawSize.y);
             }
             dngCreator.setParameters(parameters);

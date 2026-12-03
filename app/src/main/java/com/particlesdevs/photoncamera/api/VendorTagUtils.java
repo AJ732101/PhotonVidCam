@@ -245,7 +245,6 @@ public class VendorTagUtils {
             setPhysical(builder, appModuleKey, new int[]{65535}, physicalCameraId);
         }
 
-        PhotonCamera.hasSensorMode = true;
         // sensor mode handling
         var vivoSendorMode = new CaptureRequest.Key<>("vivo.control.forceSensorMode", Integer.class);
         var oppoSensorMode = new CaptureRequest.Key<>("com.oplus.engineercamera.agingtest.mode.select", byte.class);
